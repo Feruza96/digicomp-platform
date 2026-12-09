@@ -941,7 +941,7 @@ function shuffleArray(arr) {
 function getShuffledDiagQ() {
   // Modullar bo'yicha guruhlash
   const byMod = {};
-  DIAG_QUESTIONS.forEach(q => {
+  DQ.forEach(q => {
     if (!byMod[q.m]) byMod[q.m] = [];
     byMod[q.m].push(q);
   });
@@ -950,10 +950,13 @@ function getShuffledDiagQ() {
   ['m1','m2','m3','m4','m5'].forEach(m => {
     if (byMod[m]) {
       const shuffled = shuffleArray([...byMod[m]]);
-      result = result.concat(shuffled.slice(0, 4));
+      result = result.concat(shuffled.slice(0, 4).map(q=>{
+        const idx=shuffleArray([0,1,2,3]);
+        return {m:q.m,q:q.q,o:idx.map(i=>q.o[i]),a:idx.indexOf(q.a)};
+      }));
     }
   });
-  return result;
+  return shuffleArray(result);
 }
 
 function openDiag(){
@@ -994,6 +997,7 @@ function dqSubmit(){
   if(!user){user={name:'Demo Talaba',email:'demo@test.com',password:'123456',diagDone:true,diagScores:pct,levels:lvs,completed:{},quizScores:{}};}
   else{user.diagDone=true;user.diagScores=pct;user.levels=lvs;}
   pushUser();
+  try{fetch('https://script.google.com/macros/s/AKfycbwTRy0MWBKox2eR003uyxdOafrkbHvRMkUIIWRV6nBnsZmS7jx9sJDavPp7DD3FfA5WVw/exec',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'updateUser',email:user.email,user:user,diagDone:true,diagScores:pct,levels:lvs})}).catch(function(){});}catch(e){}
 
   document.getElementById('dbBody').innerHTML=`
     <div class="dr">

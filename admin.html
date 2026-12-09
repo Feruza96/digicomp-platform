@@ -321,6 +321,7 @@ tr:hover td{background:var(--bg3)}
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 
 function checkAdmin(){
@@ -352,7 +353,11 @@ async function loadAll(){
       fetch(SCRIPT_URL+'?action=getNatijalar').then(r=>r.json()),
       fetch(SCRIPT_URL+'?action=getAmaliy').then(r=>r.json())
     ]);
-    if(t.status==='ok') allTalabalar=t.data.slice(1); // header o'tkazish
+    if(t.status==='ok') allTalabalar=t.data.slice(1).map(function(r){
+      // Sheets ustunlari: 1=email, 2=ism, 3=universitet, 4=sana, 5=daraja, 6=kirish ball, 7=modullar
+      var m=parseInt(r[7]);
+      return [r[0],r[2]||'',r[1]||'',String(r[4]||'').slice(0,10),parseFloat(r[6])||0,r[5]||'',(m>=0&&m<=5)?m:0,r[3]||''];
+    });
     if(n.status==='ok') allNatijalar=n.data.slice(1);
     if(a.status==='ok') allAmaliy=a.data.slice(1);
     updateBadges();
@@ -624,13 +629,21 @@ function mTab(el,tc){
 function closeModal(id){document.getElementById(id)?.classList.remove('show');}
 
 function exportCSV(){
-  const header='Ism,Email,Daraja,Kirish testi %,Modullar,Sana';
-  const rows=allTalabalar.map(r=>`${r[1]||''},${r[2]||''},${r[5]||''},${r[4]||0},${r[6]||0},${r[3]||''}`);
-  const csv=[header,...rows].join('\n');
-  const a=document.createElement('a');
-  a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
-  a.download='DigiComp_Talabalar_'+new Date().toLocaleDateString('uz-UZ').replace(/\./g,'-')+'.csv';
-  a.click();
+  const header=['№','Ism','Email','Universitet','Daraja','Kirish testi %','Modullar (5 dan)','Sana'];
+  const rows=allTalabalar.map((r,i)=>[i+1,r[1],r[2],r[7],r[5],r[4],r[6],r[3]]);
+  const fname='DigiComp_Talabalar_'+new Date().toISOString().slice(0,10);
+  if(window.XLSX){
+    const ws=XLSX.utils.aoa_to_sheet([header,...rows]);
+    ws['!cols']=[{wch:5},{wch:28},{wch:34},{wch:28},{wch:8},{wch:14},{wch:16},{wch:12}];
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Talabalar');
+    XLSX.writeFile(wb,fname+'.xlsx');
+  }else{
+    const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+    const csv='sep=;\n'+[header,...rows].map(r=>r.map(q).join(';')).join('\n');
+    const a=document.createElement('a');
+    a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
+    a.download=fname+'.csv';a.click();
+  }
   showToast('⬇ Excel fayl yuklab olindi!');
 }
 

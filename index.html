@@ -460,6 +460,16 @@ async function doLogin(){
   const res=await gsGet({action:'getByEmail',email});
   if(res.status==='ok'&&res.user){
     if(res.user.password!==pass){setBtn('lBtn',false,'Kirish →');return showErr('lErr','❌ Parol noto\'g\'ri!');}
+    try{
+      const lu=JSON.parse(localStorage.getItem('dc2_users')||'[]').find(u=>u.email===email);
+      const lc=JSON.parse(localStorage.getItem('dc2_cur')||'null');
+      const loc=(lc&&lc.email===email&&lc.diagDone)?lc:((lu&&lu.diagDone)?lu:null);
+      if(loc&&!res.user.diagDone){
+        res.user.diagDone=true;res.user.diagScores=loc.diagScores;res.user.levels=loc.levels;
+        res.user.completed=loc.completed||res.user.completed;res.user.quizScores=loc.quizScores||res.user.quizScores;
+        gsPost({action:'updateUser',email:email,user:res.user,diagDone:true,diagScores:loc.diagScores,levels:loc.levels});
+      }
+    }catch(e){}
     localStorage.setItem('dc2_cur',JSON.stringify(res.user));
     setBtn('lBtn',false,'Kirish →');
     closeAuth();
