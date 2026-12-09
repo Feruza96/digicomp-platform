@@ -593,7 +593,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 </div>
 
 <!-- DIAG OVERLAY -->
-<div class="diag-overlay" id="diagOverlay" style="display: flex;">
+<div class="diag-overlay" id="diagOverlay" style="display:none">
   <div class="diag-box">
     <div class="db-top">
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -1050,3 +1050,10 @@ function mobNav(page,el){
 
 
 </body></html>
+<script>
+(function(){var n=0,t=setInterval(function(){n++;
+  var sh=document.getElementById('appShell');
+  if(sh&&!sh.classList.contains('hidden')){clearInterval(t);
+    if(location.hash==="#modules"&&typeof nav==='function'){nav('modules');}
+  }else if(n>40)clearInterval(t);},150);})();
+</script>
