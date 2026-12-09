@@ -209,10 +209,11 @@ textarea::placeholder{color:var(--text3)}
 <body>
 
 <nav class="topnav">
-  <div class="tn-logo" onclick="window.location.href='index.html'">
+  <div class="tn-logo" onclick="window.location.href='dashboard.html'">
     <span>💬</span>DigiComp
   </div>
-  <a href="index.html" style="display:flex;align-items:center;gap:6px;padding:6px 14px;background:rgba(79,139,255,.1);border:1px solid rgba(79,139,255,.2);color:#4f8bff;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;font-family:'DM Sans',sans-serif">← Bosh sahifa</a>
+  <a href="dashboard.html" style="display:flex;align-items:center;gap:6px;padding:6px 14px;background:rgba(79,139,255,.1);border:1px solid rgba(79,139,255,.2);color:#4f8bff;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;font-family:'DM Sans',sans-serif">← Bosh sahifa</a>
+  <a href="dashboard.html#modules" style="display:flex;align-items:center;gap:6px;padding:6px 14px;background:rgba(79,139,255,.1);border:1px solid rgba(79,139,255,.2);color:#4f8bff;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;font-family:'DM Sans',sans-serif">📚 Modullar</a>
   <span class="tn-sep">/</span>
   <span class="tn-title">M2 — Kommunikatsiya va hamkorlik</span>
   <div class="tn-prog">
@@ -1017,3 +1018,19 @@ loadNews();
 })();
 </script>
 </html>
+
+<script>
+(function(){
+  var MSG="Darsni tark etasizmi? Natijalaringiz saqlanadi.";
+  try{history.pushState({dc:1},'',location.href);}catch(e){}
+  window.addEventListener('popstate',function(){
+    if(confirm(MSG)){location.href='dashboard.html#modules';}
+    else{try{history.pushState({dc:1},'',location.href);}catch(e){}}
+  });
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href^="dashboard.html"]');
+    if(!a)return;e.preventDefault();
+    if(confirm(MSG))location.href=a.getAttribute('href');
+  });
+})();
+</script>

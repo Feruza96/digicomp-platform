@@ -217,11 +217,12 @@ textarea::placeholder{color:var(--text3)}
 </head>
 <body>
 <nav class="topnav">
-  <a class="tn-brand" href="index.html">
+  <a class="tn-brand" href="dashboard.html">
     <div class="tn-icon">💡</div>
     <span class="tn-name">DigiComp</span>
   </a>
-  <a href="index.html" style="display:flex;align-items:center;gap:6px;padding:6px 14px;background:var(--mcg);border:1.5px solid var(--mcb);color:var(--mc);border-radius:9px;font-size:12px;font-weight:700;text-decoration:none">← Bosh sahifa</a>
+  <a href="dashboard.html" style="display:flex;align-items:center;gap:6px;padding:6px 14px;background:var(--mcg);border:1.5px solid var(--mcb);color:var(--mc);border-radius:9px;font-size:12px;font-weight:700;text-decoration:none">← Bosh sahifa</a>
+  <a href="dashboard.html#modules" style="display:flex;align-items:center;gap:6px;padding:6px 14px;background:var(--mcg);border:1.5px solid var(--mcb);color:var(--mc);border-radius:9px;font-size:12px;font-weight:700;text-decoration:none">📚 Modullar</a>
   <span class="tn-sep">/</span>
   <span class="tn-title">M5 — Muammo hal qilish</span>
   <div class="tn-prog">
@@ -980,3 +981,18 @@ loadNews();
 })();
 </script>
 </html>
+<script>
+(function(){
+  var MSG="Darsni tark etasizmi? Natijalaringiz saqlanadi.";
+  try{history.pushState({dc:1},'',location.href);}catch(e){}
+  window.addEventListener('popstate',function(){
+    if(confirm(MSG)){location.href='dashboard.html#modules';}
+    else{try{history.pushState({dc:1},'',location.href);}catch(e){}}
+  });
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href^="dashboard.html"]');
+    if(!a)return;e.preventDefault();
+    if(confirm(MSG))location.href=a.getAttribute('href');
+  });
+})();
+</script>
