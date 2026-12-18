@@ -410,6 +410,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
     <div class="sb-sec">Baholash</div>
     <div class="sb-item" onclick="openDiag()" id="si-diag"><span class="ic">🧭</span>Kirish testi<span class="sb-badge" id="diagBadge" style="display: none;">!</span></div>
     <div class="sb-sec">Boshqalar</div>
+    <div class="sb-item" onclick="openFinal()" id="si-final"><span class="ic">🏁</span>Yakuniy test</div>
     <div class="sb-item" onclick="nav(&#39;ranking&#39;)" id="si-ranking"><span class="ic">🏆</span>Reyting</div>
     <div class="sb-item" onclick="nav(&#39;profile&#39;)" id="si-profile"><span class="ic">👤</span>Profil</div>
     <div class="sb-bottom">
@@ -563,10 +564,11 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
       <!-- RANKING PAGE -->
       <div class="page" id="pg-ranking">
         <div style="margin-bottom:20px"><h2 style="font-family:&#39;Bricolage Grotesque&#39;,sans-serif;font-size:22px;font-weight:800;color:var(--text)">🏆 Reyting jadvali</h2></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-          <div class="lb-card">
-            <div class="lb-head"><span class="lb-title">Top talabalar</span><button class="export-btn" onclick="exportCSV()">⬇ CSV</button></div>
-            <table class="lb-table"><thead><tr><th>O'rin</th><th>Ism</th><th>Ball</th></tr></thead><tbody id="rankBody"></tbody></table>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px">
+          <div class="lb-card" style="overflow-x:auto">
+            <div class="lb-head"><span class="lb-title">Reyting — eng yaxshi 10 talaba</span></div>
+            <table class="lb-table"><thead><tr><th>O'rin</th><th>Talaba</th><th>O'sish</th><th>Quiz</th><th>Dars</th><th>Amaliy</th><th>Jami</th></tr></thead><tbody id="rankBody"><tr><td colspan="7" style="padding:20px;text-align:center;color:var(--text3)">Yuklanmoqda...</td></tr></tbody></table>
+            <div id="rankNote" style="display:none;padding:10px 14px;font-size:11.5px;color:var(--text3)">⚠️ To\'liq reyting (quiz, darslar, amaliy) hali serverdan yuklanmadi. Hozircha * belgili ball kirish testiga asoslangan taxminiy ball.</div>
           </div>
           <div class="mod-prog-card"><div class="cc-head"><span class="cc-title">Statistika</span></div><div id="rankStats"></div></div>
         </div>
@@ -737,6 +739,7 @@ function enterApp(){
   document.getElementById('tbSub').textContent=user.diagDone?'DigComp foydalanuvchisi':'Kirish testi kutilmoqda';
   if(user.diagDone)document.getElementById('diagBadge').style.display='none';
   nav('dashboard');
+  try{dcPushRating(user);}catch(e){}
 }
 function logout(){
   user=null;
@@ -888,16 +891,44 @@ function rdProg(){
 
 // ═══════════════ RANKING ═══════════════
 function rdRank(){
-  const users=getUs().filter(u=>u.diagScores);
-  const sorted=[...users].sort((a,b)=>avg(b)-avg(a));
-  const medals=['🥇','🥈','🥉'];
-  const rankCls=['rank-1','rank-2','rank-3','rank-n','rank-n'];
-  const rb=document.getElementById('rankBody');if(rb)rb.innerHTML=sorted.map((u,i)=>`<tr><td><div class="lb-rank ${rankCls[i]||'rank-n'}">${medals[i]||i+1}</div></td><td><div style="font-size:14px;font-weight:600">${u.name}</div></td><td><span class="lb-score" style="color:var(--primary)">${avg(u)}%</span></td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--text3)">Hali natija yo\'q</td></tr>';
-  const avgAll=sorted.length?Math.round(sorted.reduce((a,u)=>a+avg(u),0)/sorted.length):0;
-  const rs=document.getElementById('rankStats');if(rs)rs.innerHTML=`
-    <div style="background:var(--primary-light);border:1.5px solid var(--primary-mid);border-radius:12px;padding:14px;margin-bottom:10px"><div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">Talabalar soni</div><div style="font-size:24px;font-weight:700;color:var(--primary);font-family:'JetBrains Mono',monospace;margin-top:5px">${users.length}</div></div>
-    <div style="background:${MODS[1].bg};border:1.5px solid #a7f3d0;border-radius:12px;padding:14px;margin-bottom:10px"><div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">O'rtacha ball</div><div style="font-size:24px;font-weight:700;color:var(--green);font-family:'JetBrains Mono',monospace;margin-top:5px">${avgAll}%</div></div>
-    <div style="background:var(--orange-l);border:1.5px solid #fdba74;border-radius:12px;padding:14px"><div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">Eng yuqori ball</div><div style="font-size:24px;font-weight:700;color:var(--orange);font-family:'JetBrains Mono',monospace;margin-top:5px">${sorted.length?avg(sorted[0])+'%':'—'}</div></div>`;
+  var rb=document.getElementById('rankBody'),rs=document.getElementById('rankStats');
+  function shortName(n,mine){n=String(n||'—').trim();if(mine)return n+' <b style="color:var(--primary)">(siz)</b>';var p=n.split(/\s+/);return p[0]+(p[1]?' '+p[1][0]+'.':'');}
+  function draw(rows){
+    rows.sort(function(a,b){return (b.total-a.total)||(b.growth-a.growth)||(b.lessons-a.lessons);});
+    var medals=['🥇','🥈','🥉'],myE=user&&user.email;
+    var all=rows.slice(),myPos=all.findIndex(function(r){return r.email===myE;});
+    var top=all.slice(0,10);
+    if(myPos>=10)top.push(Object.assign({_pos:myPos},all[myPos]));
+    rb.innerHTML=rows.length?top.map(function(r,i){var mine=r.email===myE;if(r._pos!==undefined)i=r._pos;
+      return '<tr'+(mine?' style="background:var(--primary-light)"':'')+'><td><div class="lb-rank '+(['rank-1','rank-2','rank-3'][i]||'rank-n')+'">'+(medals[i]||(i+1))+'</div></td><td><div style="font-size:13px;font-weight:600">'+shortName(r.name,mine)+'</div></td><td>'+(r.fin===''||r.fin===null||r.fin===undefined?'—':'+'+r.growth+'%')+'</td><td>'+r.quiz+'%</td><td>'+r.lessons+'/20</td><td>'+r.tasks+'/20</td><td><span class="lb-score">'+r.total+(r.partial?'*':'')+'</span></td></tr>';}).join(''):'<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--text3)">Hali natija yo\'q</td></tr>';
+    var my=user?dcCalc(user):null,pos=rows.findIndex(function(r){return r.email===myE;});
+    var avgT=rows.length?Math.round(rows.reduce(function(a,r){return a+(+r.total||0)},0)/rows.length*10)/10:0;
+    rs.innerHTML='<div style="background:var(--primary-light);border:1.5px solid var(--primary-mid);border-radius:12px;padding:14px;margin-bottom:10px"><div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">Sizning o\'rningiz</div><div style="font-size:24px;font-weight:800">'+(pos>=0?pos+1+' / '+rows.length:'—')+(my?' · '+my.total+' ball':'')+'</div></div>'
+    +'<div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px"><div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">Talabalar / o\'rtacha ball</div><div style="font-size:20px;font-weight:800">'+rows.length+' / '+avgT+'</div></div>'
+    +'<div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:14px;font-size:12.5px;line-height:1.7;color:var(--text2)"><b>Reyting qanday hisoblanadi (100 ball)</b><br>📈 Bilim o\'sishi (yakuniy − kirish test): 30 ball<br>❓ Quizlar o\'rtacha bali: 30 ball<br>📚 Tugatilgan darslar (20 tadan): 20 ball<br>📝 Amaliy topshiriqlar (20 ta darsdan): 20 ball<br><span style="color:var(--text3)">Tenglikda: o\'sish, keyin darslar soni hal qiladi. O\'sish ballini olish uchun "🏁 Yakuniy test"ni topshiring.</span></div>';
+  }
+  function local(){var us=getUs().filter(function(u){return u.diagScores});return us.map(function(u){var c=dcCalc(u);return {email:u.email,name:u.name,fin:c.fin,growth:c.growth,quiz:c.qa,lessons:c.lessons,tasks:c.tasks,total:c.total};});}
+  if(user)dcPushRating(user);
+  fetch('https://script.google.com/macros/s/AKfycbwTRy0MWBKox2eR003uyxdOafrkbHvRMkUIIWRV6nBnsZmS7jx9sJDavPp7DD3FfA5WVw/exec?action=getReyting')
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(d&&d.status==='ok'&&Array.isArray(d.data)){
+        var rows=d.data.map(function(r){return {email:r.email,name:r.name,fin:r.fin,growth:+r.growth||0,quiz:+r.quiz||0,lessons:+r.lessons||0,tasks:+r.tasks||0,total:+r.total||0};});
+        if(user&&!rows.some(function(r){return r.email===user.email})){var c=dcCalc(user);rows.push({email:user.email,name:user.name,fin:c.fin,growth:c.growth,quiz:c.qa,lessons:c.lessons,tasks:c.tasks,total:c.total});}
+        draw(rows);
+      }else viaTal();
+    }).catch(function(){viaTal();});
+  function viaTal(){
+    fetch('https://script.google.com/macros/s/AKfycbwTRy0MWBKox2eR003uyxdOafrkbHvRMkUIIWRV6nBnsZmS7jx9sJDavPp7DD3FfA5WVw/exec?action=getTalabalar').then(function(r){return r.json();}).then(function(t){
+      if(!(t&&t.status==='ok'&&Array.isArray(t.data)))return draw(local());
+      var rows=t.data.slice(1).map(function(r){var sc=parseFloat(r[6])||0;
+        return {email:String(r[1]||'').trim(),name:r[2]||'',fin:'',growth:0,quiz:0,lessons:0,tasks:0,total:Math.round(sc*0.3*10)/10,partial:true};}).filter(function(r){return r.email;});
+      var seen={};rows.forEach(function(r){seen[r.email]=1;});
+      local().forEach(function(r){if(!seen[r.email])rows.push(r);else{var k=rows.findIndex(function(x){return x.email===r.email});rows[k]=r;}});
+      draw(rows);
+      var n=document.getElementById('rankNote');if(n)n.style.display='block';
+    }).catch(function(){draw(local());});
+  }
 }
 
 function exportCSV(){
@@ -959,7 +990,34 @@ function getShuffledDiagQ() {
   return shuffleArray(result);
 }
 
-function openDiag(){
+function dcAvgObj(o){var k=Object.keys(o||{});return k.length?k.reduce(function(a,x){return a+(+o[x]||0)},0)/k.length:0}
+function dcCalc(u){
+  var P=(u&&u.prog)||{},qs=[],nDone=0,taskL={},ids=['m1','m2','m3','m4','m5'];
+  ids.forEach(function(m){var p=P[m];if(!p)return;
+    nDone+=(p.done||[]).filter(function(v,i,a){return a.indexOf(v)===i}).length;
+    Object.keys(p.quiz||{}).forEach(function(i){qs.push(+p.quiz[i]||0)});
+    (p.tasks||[]).forEach(function(k){taskL[m+'_'+String(k).split('_')[0]]=1});});
+  var dg=dcAvgObj(u&&u.diagScores),fg=(u&&u.finalDone&&u.finalScores)?dcAvgObj(u.finalScores):null;
+  var growth=fg===null?0:Math.max(0,fg-dg),gp=Math.min(30,growth*0.6);
+  var qa=qs.length?qs.reduce(function(a,b){return a+b},0)/qs.length:0,qp=qa*0.30;
+  var lp=Math.min(nDone,20)/20*20,tl=Object.keys(taskL).length,tp=Math.min(tl,20)/20*20;
+  return {diag:Math.round(dg),fin:fg===null?null:Math.round(fg),growth:Math.round(growth),qa:Math.round(qa),lessons:nDone,tasks:tl,
+    gp:gp,qp:qp,lp:lp,tp:tp,total:Math.round((gp+qp+lp+tp)*10)/10};
+}
+function dcPushRating(u){
+  if(!u||!u.email)return;var c=dcCalc(u);
+  try{fetch('https://script.google.com/macros/s/AKfycbwTRy0MWBKox2eR003uyxdOafrkbHvRMkUIIWRV6nBnsZmS7jx9sJDavPp7DD3FfA5WVw/exec',{method:'POST',headers:{'Content-Type':'text/plain'},
+    body:JSON.stringify({action:'saveReyting',email:u.email,name:u.name,univ:u.university||'',diag:c.diag,fin:c.fin===null?'':c.fin,growth:c.growth,quiz:c.qa,lessons:c.lessons,tasks:c.tasks,total:c.total})}).catch(function(){});}catch(e){}
+}
+
+var DIAG_MODE='entry';
+function openFinal(){
+  if(!user||!user.diagDone){showToast('⚠️ Avval kirish testini topshiring!');openDiag();return;}
+  if(user.finalDone&&!confirm('Yakuniy testni qayta topshirasizmi? Oldingi yakuniy natija almashtiriladi.'))return;
+  openDiag('final');
+}
+function openDiag(mode){
+  DIAG_MODE=(mode==='final')?'final':'entry';
   diagState={idx:0,ans:Array(20).fill(null)};DQ_ACTIVE=getShuffledDiagQ();;
   document.getElementById('diagOverlay').style.display='flex';document.body.style.overflow='hidden';
   showDQ();
@@ -995,14 +1053,15 @@ function dqSubmit(){
   const lvLabel=tot>=75?'B2 — Mustaqil foydalanuvchi':tot>=50?'B1 — O\'rta daraja':tot>=25?'A2 — Asosiy daraja':'A1 — Boshlang\'ich daraja';
 
   if(!user){user={name:'Demo Talaba',email:'demo@test.com',password:'123456',diagDone:true,diagScores:pct,levels:lvs,completed:{},quizScores:{}};}
+  else if(DIAG_MODE==='final'){user.finalDone=true;user.finalScores=pct;user.finalDate=new Date().toISOString().slice(0,10);}
   else{user.diagDone=true;user.diagScores=pct;user.levels=lvs;}
-  pushUser();
-  try{fetch('https://script.google.com/macros/s/AKfycbwTRy0MWBKox2eR003uyxdOafrkbHvRMkUIIWRV6nBnsZmS7jx9sJDavPp7DD3FfA5WVw/exec',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'updateUser',email:user.email,user:user,diagDone:true,diagScores:pct,levels:lvs})}).catch(function(){});}catch(e){}
+  pushUser();dcPushRating(user);
+  try{if(DIAG_MODE!=='final')fetch('https://script.google.com/macros/s/AKfycbwTRy0MWBKox2eR003uyxdOafrkbHvRMkUIIWRV6nBnsZmS7jx9sJDavPp7DD3FfA5WVw/exec',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'updateUser',email:user.email,user:user,diagDone:true,diagScores:pct,levels:lvs})}).catch(function(){});}catch(e){}
 
   document.getElementById('dbBody').innerHTML=`
     <div class="dr">
       <div class="dr-s">${tot}%</div>
-      <div class="dr-l">Umumiy natija</div>
+      <div class="dr-l">${DIAG_MODE==='final'?'Yakuniy test natijasi':'Umumiy natija'}</div>
       <div class="dr-t">${lvLabel}</div>
       <div class="dr-d">Har modul uchun daraja aniqlandi. Shaxsiy o'quv yo'lingizni boshlashingiz mumkin!</div>
     </div>
