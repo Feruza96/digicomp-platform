@@ -504,7 +504,7 @@ function renderSidebar(){
   const d=completedLessons.length;
   document.getElementById('sbProgTxt').textContent=d+'/4 dars yakunlandi';
   document.getElementById('sbProgBar').style.width=(d*25)+'%';
-  document.getElementById('certBtn').disabled=d<4;
+  document.getElementById('certBtn').disabled=!dcModDone();
   document.getElementById('navPtxt').textContent=d+'/4';
   document.getElementById('navPbar').style.width=(d*25)+'%';
 }
@@ -663,7 +663,7 @@ function chkTask(li,ti){
   fb.className='tfb fbok';fb.textContent='✅ Bajarildi! Quizga o\'ting.';fb.style.display='block';
   const _cu2=localStorage.getItem('dc2_cur')?JSON.parse(localStorage.getItem('dc2_cur')):null;
   const _L=LESSONS[li];const _dar=LEVELS[li];
-  syncAmaliy(_cu2,'{mod_name}',_dar,ti+1,_L.tasks[ti].title,v);
+  syncAmaliy(_cu2,'M5',_dar,ti+1,_L.tasks[ti].title,v);
 }
 
 // ──────────────────────────────────────────
@@ -722,8 +722,13 @@ function retryQuiz(idx){
 // ──────────────────────────────────────────
 // SERTIFIKAT
 // ──────────────────────────────────────────
+function dcModDone(){
+  var need=0;
+  for(var i=Math.min(userLevel||0,3);i<4;i++){need++;if(completedLessons.indexOf(i)<0)return false;}
+  return need>0;
+}
 function showCert(){
-  if(completedLessons.length<4){showToast('⚠️ Barcha 4 ta darsni yakunlang!');return;}
+  if(!dcModDone()){showToast('⚠️ Sertifikat uchun o\'z darajangizdan B2 gacha bo\'lgan barcha darslarni 70%+ bilan yakunlang!');return;}
   const avg=Object.keys(quizScores).length?Math.round(Object.values(quizScores).reduce((a,b)=>a+b,0)/Object.keys(quizScores).length):0;
   const date=new Date().toLocaleDateString('uz-UZ');
   const safe=userName.replace(/[<>"'&]/g,'').trim();
@@ -994,5 +999,72 @@ loadNews();
     if(!a)return;e.preventDefault();
     if(confirm(MSG))location.href=a.getAttribute('href');
   });
+})();
+</script>
+<script>
+/* DigiComp: reyting uchun progress sinxronlash */
+(function(){
+  var MID='m5',SEND=false;
+function dcAvgObj(o){var k=Object.keys(o||{});return k.length?k.reduce(function(a,x){return a+(+o[x]||0)},0)/k.length:0}
+function dcCalc(u){
+  var P=(u&&u.prog)||{},qs=[],nDone=0,taskL={},ids=['m1','m2','m3','m4','m5'];
+  ids.forEach(function(m){var p=P[m];if(!p)return;
+    nDone+=(p.done||[]).filter(function(v,i,a){return a.indexOf(v)===i}).length;
+    Object.keys(p.quiz||{}).forEach(function(i){qs.push(+p.quiz[i]||0)});
+    (p.tasks||[]).forEach(function(k){taskL[m+'_'+String(k).split('_')[0]]=1});});
+  var dg=dcAvgObj(u&&u.diagScores),fg=(u&&u.finalDone&&u.finalScores)?dcAvgObj(u.finalScores):null;
+  var growth=fg===null?0:Math.max(0,fg-dg),gp=Math.min(30,growth*0.6);
+  var qa=qs.length?qs.reduce(function(a,b){return a+b},0)/qs.length:0,qp=qa*0.30;
+  var lp=Math.min(nDone,20)/20*20,tl=Object.keys(taskL).length,tp=Math.min(tl,20)/20*20;
+  return {diag:Math.round(dg),fin:fg===null?null:Math.round(fg),growth:Math.round(growth),qa:Math.round(qa),lessons:nDone,tasks:tl,
+    gp:gp,qp:qp,lp:lp,tp:tp,total:Math.round((gp+qp+lp+tp)*10)/10};
+}
+function dcPushRating(u){
+  if(!u||!u.email)return;var c=dcCalc(u);
+  try{fetch('https://script.google.com/macros/s/AKfycbwTRy0MWBKox2eR003uyxdOafrkbHvRMkUIIWRV6nBnsZmS7jx9sJDavPp7DD3FfA5WVw/exec',{method:'POST',headers:{'Content-Type':'text/plain'},
+    body:JSON.stringify({action:'saveReyting',email:u.email,name:u.name,univ:u.university||'',diag:c.diag,fin:c.fin===null?'':c.fin,growth:c.growth,quiz:c.qa,lessons:c.lessons,tasks:c.tasks,total:c.total})}).catch(function(){});}catch(e){}
+}
+
+  function cur(){try{return JSON.parse(localStorage.getItem('dc2_cur')||'null')}catch(e){return null}}
+  function tasksGet(){try{return JSON.parse(localStorage.getItem(MID+'_tasks')||'[]')}catch(e){return []}}
+  function sync(){
+    try{
+      var u=cur();if(!u)return;
+      u.prog=u.prog||{};
+      u.prog[MID]={done:completedLessons.slice(),quiz:Object.assign({},quizScores),tasks:tasksGet()};
+      u.completed=u.completed||{};u.quizScores=u.quizScores||{};
+      LEVELS.forEach(function(l){delete u.completed[MID+'_'+l];delete u.quizScores[MID+'_'+l]});
+      completedLessons.forEach(function(i){u.completed[MID+'_'+LEVELS[i]]=true});
+      Object.keys(quizScores).forEach(function(i){u.quizScores[MID+'_'+LEVELS[i]]=quizScores[i]});
+      localStorage.setItem('dc2_cur',JSON.stringify(u));
+      try{var us=JSON.parse(localStorage.getItem('dc2_users')||'[]'),k=us.findIndex(function(x){return x.email===u.email});if(k>=0){us[k]=u;localStorage.setItem('dc2_users',JSON.stringify(us));}}catch(e){}
+      dcPushRating(u);
+    }catch(e){console.warn('sync',e)}
+  }
+  var _chk=window.chkTask;
+  window.chkTask=function(li,ti){
+    var el=document.getElementById('ta_'+li+'_'+ti),v=((el&&el.value)||'').trim();
+    _chk.apply(this,arguments);
+    if(v.length>=15){
+      var t=tasksGet(),k=li+'_'+ti;
+      if(t.indexOf(k)<0){t.push(k);localStorage.setItem(MID+'_tasks',JSON.stringify(t));}
+      if(SEND){try{syncAmaliy(cur(),MID.toUpperCase(),LEVELS[li],ti+1,LESSONS[li].tasks[ti].title,v)}catch(e){}}
+      sync();
+    }
+  };
+  var _sq=window.submitQuiz;
+  window.submitQuiz=function(){var r=_sq.apply(this,arguments);setTimeout(sync,50);return r;};
+  var _rq=window.retryQuiz;
+  if(_rq)window.retryQuiz=function(){var r=_rq.apply(this,arguments);setTimeout(sync,50);return r;};
+  (function(){ /* boshqa qurilma/keshdan tiklash */
+    try{var u=cur();if(!u)return;var ch=false;
+      LEVELS.forEach(function(l,i){
+        if(u.completed&&u.completed[MID+'_'+l]&&completedLessons.indexOf(i)<0){completedLessons.push(i);ch=true;}
+        if(u.quizScores&&u.quizScores[MID+'_'+l]!==undefined&&quizScores[i]===undefined){quizScores[i]=u.quizScores[MID+'_'+l];ch=true;}
+      });
+      if(ch){localStorage.setItem(MID+'_completed',JSON.stringify(completedLessons));localStorage.setItem(MID+'_quiz_scores',JSON.stringify(quizScores));if(typeof renderSidebar==='function')renderSidebar();}
+    }catch(e){}
+  })();
+  setTimeout(sync,1500);
 })();
 </script>
